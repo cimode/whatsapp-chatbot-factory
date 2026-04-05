@@ -1,0 +1,49 @@
+{
+  "name": "Response Splitter",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"text\": \"Hello! How are you today?\",\n  \"maxParts\": 3\n}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0],
+      "id": "rs-trigger",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "modelId": { "__rl": true, "value": "gpt-4o-mini", "mode": "list" },
+        "messages": {
+          "values": [
+            {
+              "content": "Split the following message into natural conversational chunks for WhatsApp.\n\nRules:\n1. DO NOT modify, summarize, or reinterpret the content.\n2. Keep the text EXACTLY the same.\n3. Split at natural pauses (periods, question marks, topic changes).\n4. Maximum parts: the number specified.\n5. If it's short enough for one message, put everything in mensaje1.\n\nRespond ONLY with this JSON format:\n{\n  \"mensaje1\": \"<first part>\",\n  \"mensaje2\": \"<second part or empty string>\",\n  \"mensaje3\": \"<third part or empty string>\"\n}",
+              "role": "system"
+            },
+            {
+              "content": "={{ $json.text }}"
+            }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [240, 0],
+      "id": "rs-split",
+      "name": "Split into Parts",
+      "credentials": {
+        "openAiApi": { "id": "CREDENTIAL_OPENAI_ID", "name": "OpenAI" }
+      }
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [[{ "node": "Split into Parts", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "templateVersion": "1.0.0" }
+}

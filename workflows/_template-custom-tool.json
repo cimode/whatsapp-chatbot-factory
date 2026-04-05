@@ -1,0 +1,68 @@
+{
+  "name": "Custom Tool Template",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"query\": \"example search query\"\n}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0],
+      "id": "ct-trigger",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Extract and normalize input parameters from the AI Agent\nconst raw = $input.first()?.json ?? {};\nconst query = raw.input ?? raw.query ?? '';\n\n// Parse if the agent sent a JSON string\nlet params = {};\ntry {\n  params = typeof query === 'string' ? JSON.parse(query) : query;\n} catch {\n  params = { query };\n}\n\nreturn [{ json: params }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 0],
+      "id": "ct-parse",
+      "name": "Parse Input"
+    },
+    {
+      "parameters": {
+        "content": "## YOUR BUSINESS LOGIC HERE\n\nReplace this sticky note with your actual nodes:\n- HTTP Request to your API\n- Database queries\n- Code nodes for processing\n- etc.\n\nThe tool must end with a Set node that outputs\n{\"response\": \"text the AI agent will see\"}",
+        "height": 200,
+        "width": 400
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [480, -100],
+      "id": "ct-note",
+      "name": "Instructions"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ct-resp",
+              "name": "response",
+              "value": "=Tool executed successfully. Replace this with your actual response data.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [720, 0],
+      "id": "ct-response",
+      "name": "Format Response"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [[{ "node": "Parse Input", "type": "main", "index": 0 }]]
+    },
+    "Parse Input": {
+      "main": [[{ "node": "Format Response", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "templateVersion": "1.0.0" }
+}

@@ -1,0 +1,1044 @@
+{
+  "name": "WhatsApp Chatbot",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "whatsapp",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-2080, 160],
+      "id": "wh-001",
+      "name": "Webhook",
+      "webhookId": "whatsapp"
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $env[\"CHATBOT_EVOLUTION_API_URL\"] }}/chat/markMessageAsRead/{{ $env[\"CHATBOT_EVOLUTION_INSTANCE\"] }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env[\"CHATBOT_EVOLUTION_API_KEY\"] }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"readMessages\": [{ \"remoteJid\": \"{{ $json.body.data.key.remoteJid }}\", \"id\": \"{{ $json.body.data.key.id }}\" }] }",
+        "options": { "timeout": 5000 }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-1860, 160],
+      "id": "wh-002",
+      "name": "Mark as Read",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [{ "leftValue": "={{ $('Webhook').item.json.body.data.messageType }}", "rightValue": "conversation", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Text"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [{ "leftValue": "={{ $('Webhook').item.json.body.data.messageType }}", "rightValue": "extendedTextMessage", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "ExtendedText"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [{ "leftValue": "={{ $('Webhook').item.json.body.data.messageType }}", "rightValue": "reactionMessage", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Reaction"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [{ "leftValue": "={{ $('Webhook').item.json.body.data.messageType }}", "rightValue": "audioMessage", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Audio"
+            },
+            {
+              "conditions": {
+                "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 2 },
+                "conditions": [{ "leftValue": "={{ $('Webhook').item.json.body.data.messageType }}", "rightValue": "imageMessage", "operator": { "type": "string", "operation": "equals" } }],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "Image"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [-1660, 160],
+      "id": "sw-001",
+      "name": "Route by Message Type"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "txt-01", "name": "messageText", "value": "={{ $('Webhook').item.json.body.data.message.conversation ?? $('Webhook').item.json.body.data.message.extendedTextMessage?.text ?? '' }}", "type": "string" },
+            { "id": "txt-02", "name": "senderName", "value": "={{ $('Webhook').item.json.body.data.pushName }}", "type": "string" },
+            { "id": "txt-03", "name": "senderId", "value": "={{ $('Webhook').item.json.body.data.key.remoteJid }}", "type": "string" },
+            { "id": "txt-04", "name": "messageType", "value": "text", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-1360, 0],
+      "id": "set-txt",
+      "name": "Extract Text"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "chk-voice", "leftValue": "={{ $env[\"CHATBOT_ENABLE_VOICE\"] }}", "rightValue": "true", "operator": { "type": "string", "operation": "equals" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-1360, 288],
+      "id": "if-voice",
+      "name": "Voice Enabled?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "aud-url", "name": "mediaUrl", "value": "={{ $('Webhook').item.json.body.data.message.audioMessage?.url ?? $('Webhook').item.json.body.data.message.base64 ?? '' }}", "type": "string" },
+            { "id": "aud-mime", "name": "mimetype", "value": "={{ $('Webhook').item.json.body.data.message.audioMessage?.mimetype ?? 'audio/ogg' }}", "type": "string" },
+            { "id": "aud-sid", "name": "senderId", "value": "={{ $('Webhook').item.json.body.data.key.remoteJid }}", "type": "string" },
+            { "id": "aud-name", "name": "senderName", "value": "={{ $('Webhook').item.json.body.data.pushName }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-1120, 208],
+      "id": "set-aud-prep",
+      "name": "Prepare Audio Data"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.mediaUrl }}",
+        "options": { "response": { "response": { "responseFormat": "file" } } }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-912, 208],
+      "id": "dl-audio",
+      "name": "Download Audio"
+    },
+    {
+      "parameters": {
+        "operation": "toFile",
+        "fileName": "audio.ogg",
+        "mimeType": "audio/ogg"
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [-704, 208],
+      "id": "conv-audio",
+      "name": "Convert Audio"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [-496, 208],
+      "id": "transcribe",
+      "name": "Transcribe Audio",
+      "credentials": {
+        "openAiApi": { "id": "CREDENTIAL_OPENAI_ID", "name": "OpenAI" }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "aud-txt", "name": "messageText", "value": "={{ $json.text }}", "type": "string" },
+            { "id": "aud-name2", "name": "senderName", "value": "={{ $('Prepare Audio Data').item.json.senderName }}", "type": "string" },
+            { "id": "aud-sid2", "name": "senderId", "value": "={{ $('Prepare Audio Data').item.json.senderId }}", "type": "string" },
+            { "id": "aud-type", "name": "messageType", "value": "audio", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-288, 208],
+      "id": "set-aud-result",
+      "name": "Audio Result"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "unsup-txt", "name": "messageText", "value": "", "type": "string" },
+            { "id": "unsup-name", "name": "senderName", "value": "={{ $('Webhook').item.json.body.data.pushName }}", "type": "string" },
+            { "id": "unsup-sid", "name": "senderId", "value": "={{ $('Webhook').item.json.body.data.key.remoteJid }}", "type": "string" },
+            { "id": "unsup-type", "name": "messageType", "value": "unsupported", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-1120, 400],
+      "id": "set-unsupported",
+      "name": "Unsupported Type"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "chk-img", "leftValue": "={{ $env[\"CHATBOT_ENABLE_IMAGES\"] }}", "rightValue": "true", "operator": { "type": "string", "operation": "equals" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-1360, 560],
+      "id": "if-images",
+      "name": "Images Enabled?"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "img-url", "name": "mediaUrl", "value": "={{ $('Webhook').item.json.body.data.message.imageMessage?.url ?? $('Webhook').item.json.body.data.message.base64 ?? '' }}", "type": "string" },
+            { "id": "img-sid", "name": "senderId", "value": "={{ $('Webhook').item.json.body.data.key.remoteJid }}", "type": "string" },
+            { "id": "img-name", "name": "senderName", "value": "={{ $('Webhook').item.json.body.data.pushName }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-1120, 480],
+      "id": "set-img-prep",
+      "name": "Prepare Image Data"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.mediaUrl }}",
+        "options": { "response": { "response": { "responseFormat": "file" } } }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [-912, 480],
+      "id": "dl-image",
+      "name": "Download Image"
+    },
+    {
+      "parameters": {
+        "operation": "toFile",
+        "fileName": "image.jpg",
+        "mimeType": "image/jpeg"
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [-704, 480],
+      "id": "conv-image",
+      "name": "Convert Image"
+    },
+    {
+      "parameters": {
+        "modelId": { "__rl": true, "value": "gpt-4o", "mode": "list" },
+        "messages": {
+          "values": [
+            { "content": "Describe this image concisely. Focus on what the user might be asking about or showing. Keep it under 100 words.", "role": "system" },
+            { "content": "Describe what you see in this image." }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [-496, 480],
+      "id": "analyze-image",
+      "name": "Analyze Image",
+      "credentials": {
+        "openAiApi": { "id": "CREDENTIAL_OPENAI_ID", "name": "OpenAI" }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "img-txt", "name": "messageText", "value": "=[Image sent by user] Description: {{ $json.message.content }}", "type": "string" },
+            { "id": "img-name2", "name": "senderName", "value": "={{ $('Prepare Image Data').item.json.senderName }}", "type": "string" },
+            { "id": "img-sid2", "name": "senderId", "value": "={{ $('Prepare Image Data').item.json.senderId }}", "type": "string" },
+            { "id": "img-type", "name": "messageType", "value": "image", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-288, 480],
+      "id": "set-img-result",
+      "name": "Image Result"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "std-input", "name": "input", "value": "={{ $json.messageText }}", "type": "string" },
+            { "id": "std-name", "name": "senderName", "value": "={{ $json.senderName }}", "type": "string" },
+            { "id": "std-phone", "name": "senderId", "value": "={{ $json.senderId }}", "type": "string" },
+            { "id": "std-type", "name": "messageType", "value": "={{ $json.messageType }}", "type": "string" },
+            { "id": "std-retries", "name": "__retries", "value": "0", "type": "number" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [-80, 240],
+      "id": "set-std",
+      "name": "Standardize Input",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "chk-reset", "leftValue": "={{ $json.input }}", "rightValue": "/reset", "operator": { "type": "string", "operation": "notEquals" } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [140, 240],
+      "id": "if-reset",
+      "name": "Is /reset?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "=DELETE FROM chat_memory WHERE session_id = '{{ $('Webhook').item.json.body.data.key.remoteJid.split(\"@\")[0] }}'",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [380, 480],
+      "id": "pg-reset",
+      "name": "Clear Chat Memory",
+      "credentials": {
+        "postgres": { "id": "CREDENTIAL_POSTGRES_ID", "name": "Postgres" }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "={{ $env[\"CHATBOT_EVOLUTION_INSTANCE\"] }}",
+        "remoteJid": "={{ $('Standardize Input').item.json.senderId }}",
+        "messageText": "Memory cleared. Send me a message to start fresh!",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [600, 480],
+      "id": "evo-reset",
+      "name": "Send Reset Confirmation",
+      "credentials": {
+        "evolutionApi": { "id": "CREDENTIAL_EVOLUTION_ID", "name": "EvolutionAPI" }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "bat-phone", "name": "telefone", "value": "={{ $json.senderId }}", "type": "string" },
+            { "id": "bat-msg", "name": "messageContent", "value": "={{ $json.input }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [380, 160],
+      "id": "set-batch",
+      "name": "Prepare Batching"
+    },
+    {
+      "parameters": {
+        "operation": "push",
+        "list": "={{ $json.telefone }}",
+        "messageData": "={{ $json.messageContent }}",
+        "tail": true
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [600, 160],
+      "id": "redis-push",
+      "name": "Redis Push Message",
+      "credentials": {
+        "redis": { "id": "CREDENTIAL_REDIS_ID", "name": "Redis" }
+      }
+    },
+    {
+      "parameters": {
+        "amount": "={{ $env[\"CHATBOT_BATCH_WAIT_SECONDS\"] || 10 }}"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [800, 160],
+      "id": "wait-batch",
+      "name": "Batch Wait",
+      "webhookId": "batch-wait-001"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "propertyName": "messages",
+        "key": "={{ $json.telefone }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [1000, 160],
+      "id": "redis-pull",
+      "name": "Redis Pull Messages",
+      "credentials": {
+        "redis": { "id": "CREDENTIAL_REDIS_ID", "name": "Redis" }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 1 },
+          "conditions": [{
+            "id": "chk-latest",
+            "leftValue": "={{ $json.messages.last() }}",
+            "rightValue": "={{ $('Prepare Batching').item.json.messageContent }}",
+            "operator": { "type": "string", "operation": "equals" }
+          }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1200, 160],
+      "id": "if-latest",
+      "name": "Is Latest Sender?"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [1440, 320],
+      "id": "noop-discard",
+      "name": "Discard (Not Latest)"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "agg-txt", "name": "texto", "value": "={{ $('Redis Pull Messages').item.json.messages.join('\\n') }}", "type": "string" },
+            { "id": "agg-phone", "name": "telefone", "value": "={{ $('Batch Wait').item.json.telefone }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1440, 80],
+      "id": "set-aggregate",
+      "name": "Aggregate Messages"
+    },
+    {
+      "parameters": {
+        "operation": "delete",
+        "key": "={{ $json.telefone }}"
+      },
+      "type": "n8n-nodes-base.redis",
+      "typeVersion": 1,
+      "position": [1660, 80],
+      "id": "redis-delete",
+      "name": "Redis Cleanup",
+      "credentials": {
+        "redis": { "id": "CREDENTIAL_REDIS_ID", "name": "Redis" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Pre-processing delay for anti-detection\nconst maxDelay = parseInt($env[\"CHATBOT_PRE_PROCESSING_DELAY_MAX_MS\"]) || 5000;\nconst delay = Math.floor(Math.random() * maxDelay);\n\n// Pass through data with calculated delay\nreturn [{\n  json: {\n    ...$input.first().json,\n    __preProcessingDelayMs: delay\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1880, 80],
+      "id": "code-predelay",
+      "name": "Calculate Pre-Processing Delay"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=conversation_id: {{ $('Webhook').item.json.body.data.key.remoteJid }}\nSender: {{ $('Standardize Input').item.json.senderName }}\n\nMessage: {{ $json.texto }}\n{% if $json.__retries > 0 %}\n\nSYSTEM: Your previous response was invalid or empty.\nPlease generate a complete response based on the conversation context.\nRetry {{ $json.__retries }} of 2.\n{% endif %}",
+        "options": {
+          "systemMessage": "={{ $env[\"CHATBOT_PERSONALITY_PROMPT\"] }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.8,
+      "position": [2100, 80],
+      "id": "ai-agent",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": { "__rl": true, "mode": "list", "value": "gpt-4o" },
+        "responsesApiEnabled": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [1920, 360],
+      "id": "llm-model",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": { "id": "CREDENTIAL_OPENAI_ID", "name": "OpenAI" }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').item.json.body.data.key.remoteJid.split('@')[0] }}",
+        "tableName": "chat_memory",
+        "contextWindowLength": 25
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryPostgresChat",
+      "typeVersion": 1.3,
+      "position": [2100, 360],
+      "id": "pg-memory",
+      "name": "Postgres Chat Memory",
+      "credentials": {
+        "postgres": { "id": "CREDENTIAL_POSTGRES_ID", "name": "Postgres" }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.toolThink",
+      "typeVersion": 1,
+      "position": [2280, 360],
+      "id": "tool-think",
+      "name": "Think"
+    },
+    {
+      "parameters": {
+        "modelId": { "__rl": true, "value": "gpt-4o-mini", "mode": "list" },
+        "messages": {
+          "values": [
+            {
+              "content": "=# Split this message into natural conversational chunks\n\nRules:\n1. DO NOT modify, summarize, or reinterpret the content.\n2. The text must remain EXACTLY the same.\n3. If the content has multiple questions or topics, split into separate messages (max {{ $env[\"CHATBOT_MAX_RESPONSE_PARTS\"] || 3 }} parts).\n4. If it's a single topic, keep it as mensaje1 only.\n5. Split at natural pauses (after periods, question marks, topic changes).\n6. Always respond in this exact JSON format:\n\n{\n  \"mensaje1\": \"<first part>\",\n  \"mensaje2\": \"<second part if needed, otherwise empty string>\",\n  \"mensaje3\": \"<third part if needed, otherwise empty string>\"\n}\n\n7. DO NOT add explanations or extra text.\n8. Remove the inverted question mark character if present.",
+              "role": "system"
+            },
+            { "content": "={{ $json.output }}" }
+          ]
+        },
+        "jsonOutput": true,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [2400, 80],
+      "id": "split-response",
+      "name": "Split Response",
+      "credentials": {
+        "openAiApi": { "id": "CREDENTIAL_OPENAI_ID", "name": "OpenAI" }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\n\nlet retries = 0;\ntry {\n  retries = Number($('Increment Retry').item?.json?.__retries ?? 0);\n} catch {\n  retries = Number(input.__retries ?? 0);\n}\n\nconst mensaje1 = String(\n  input?.message?.content?.mensaje1 ??\n  input?.output ??\n  ''\n).trim();\n\nconst invalidPatterns = [\n  '[end of conversation data]',\n  '[end of data]',\n  '[end of',\n];\n\nconst isInvalid =\n  mensaje1 === '' ||\n  invalidPatterns.some(p => mensaje1.toLowerCase().includes(p.toLowerCase()));\n\nreturn [{\n  json: {\n    ...input,\n    __output_valid: !isInvalid,\n    __retries: retries,\n    __needs_retry: isInvalid && retries < 2,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2640, 80],
+      "id": "code-validate",
+      "name": "Validate Response"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "chk-retry", "leftValue": "={{ $json.__needs_retry }}", "rightValue": "", "operator": { "type": "boolean", "operation": "false", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [2860, 80],
+      "id": "if-valid",
+      "name": "Response Valid?"
+    },
+    {
+      "parameters": {
+        "jsCode": "const input = $input.first()?.json ?? {};\nreturn [{\n  json: {\n    ...input,\n    __retries: (input.__retries ?? 0) + 1,\n    __output_valid: false,\n    __needs_retry: false,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3100, 280],
+      "id": "code-retry",
+      "name": "Increment Retry"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Dynamic typing delay calculation\nconst wpm = parseInt($env[\"CHATBOT_TYPING_WPM\"]) || 180;\nconst jitterPercent = parseInt($env[\"CHATBOT_TYPING_JITTER_PERCENT\"]) || 25;\nconst composingEnabled = $env[\"CHATBOT_COMPOSING_ENABLED\"] === 'true';\n\nconst input = $input.first().json;\nconst msg1 = String(input?.message?.content?.mensaje1 ?? '').trim();\nconst msg2 = String(input?.message?.content?.mensaje2 ?? '').trim();\nconst msg3 = String(input?.message?.content?.mensaje3 ?? '').trim();\n\nfunction calcDelay(text) {\n  if (!text) return 0;\n  const wordCount = text.split(/\\s+/).length;\n  const baseMs = (wordCount / wpm) * 60 * 1000;\n  const jitterRange = baseMs * (jitterPercent / 100);\n  const jitter = (Math.random() * 2 - 1) * jitterRange;\n  return Math.max(800, Math.min(25000, Math.round(baseMs + jitter)));\n}\n\nreturn [{\n  json: {\n    mensaje1: msg1,\n    mensaje2: msg2,\n    mensaje3: msg3,\n    delay1: calcDelay(msg1),\n    delay2: calcDelay(msg2),\n    delay3: calcDelay(msg3),\n    hasPart2: msg2.length > 0,\n    hasPart3: msg3.length > 0,\n    senderId: $('Standardize Input').item.json.senderId,\n    composingEnabled,\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [3100, 0],
+      "id": "code-typing",
+      "name": "Calculate Typing Delays"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env[\"CHATBOT_EVOLUTION_API_URL\"] }}/chat/sendPresence/{{ $env[\"CHATBOT_EVOLUTION_INSTANCE\"] }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env[\"CHATBOT_EVOLUTION_API_KEY\"] }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"number\": \"{{ $json.senderId }}\", \"delay\": {{ $json.delay1 }}, \"presence\": \"composing\" }",
+        "options": { "timeout": 5000 }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [3340, 0],
+      "id": "http-composing1",
+      "name": "Composing Part 1",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.ceil($json.delay1 / 1000) }}"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [3540, 0],
+      "id": "wait-typing1",
+      "name": "Typing Delay 1",
+      "webhookId": "typing-wait-001"
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "={{ $env[\"CHATBOT_EVOLUTION_INSTANCE\"] }}",
+        "remoteJid": "={{ $('Calculate Typing Delays').item.json.senderId }}",
+        "messageText": "={{ $('Calculate Typing Delays').item.json.mensaje1 }}",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [3740, 0],
+      "id": "evo-send1",
+      "name": "Send Part 1",
+      "credentials": {
+        "evolutionApi": { "id": "CREDENTIAL_EVOLUTION_ID", "name": "EvolutionAPI" }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "chk-p2", "leftValue": "={{ $('Calculate Typing Delays').item.json.hasPart2 }}", "rightValue": "", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [3960, 0],
+      "id": "if-part2",
+      "name": "Has Part 2?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env[\"CHATBOT_EVOLUTION_API_URL\"] }}/chat/sendPresence/{{ $env[\"CHATBOT_EVOLUTION_INSTANCE\"] }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env[\"CHATBOT_EVOLUTION_API_KEY\"] }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"number\": \"{{ $('Calculate Typing Delays').item.json.senderId }}\", \"delay\": {{ $('Calculate Typing Delays').item.json.delay2 }}, \"presence\": \"composing\" }",
+        "options": { "timeout": 5000 }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [4200, -80],
+      "id": "http-composing2",
+      "name": "Composing Part 2",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.ceil($('Calculate Typing Delays').item.json.delay2 / 1000) }}"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [4420, -80],
+      "id": "wait-typing2",
+      "name": "Typing Delay 2",
+      "webhookId": "typing-wait-002"
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "={{ $env[\"CHATBOT_EVOLUTION_INSTANCE\"] }}",
+        "remoteJid": "={{ $('Calculate Typing Delays').item.json.senderId }}",
+        "messageText": "={{ $('Calculate Typing Delays').item.json.mensaje2 }}",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [4640, -80],
+      "id": "evo-send2",
+      "name": "Send Part 2",
+      "credentials": {
+        "evolutionApi": { "id": "CREDENTIAL_EVOLUTION_ID", "name": "EvolutionAPI" }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "conditions": [{ "id": "chk-p3", "leftValue": "={{ $('Calculate Typing Delays').item.json.hasPart3 }}", "rightValue": "", "operator": { "type": "boolean", "operation": "true", "singleValue": true } }],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [4860, -80],
+      "id": "if-part3",
+      "name": "Has Part 3?"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env[\"CHATBOT_EVOLUTION_API_URL\"] }}/chat/sendPresence/{{ $env[\"CHATBOT_EVOLUTION_INSTANCE\"] }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env[\"CHATBOT_EVOLUTION_API_KEY\"] }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"number\": \"{{ $('Calculate Typing Delays').item.json.senderId }}\", \"delay\": {{ $('Calculate Typing Delays').item.json.delay3 }}, \"presence\": \"composing\" }",
+        "options": { "timeout": 5000 }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [5100, -160],
+      "id": "http-composing3",
+      "name": "Composing Part 3",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": "={{ Math.ceil($('Calculate Typing Delays').item.json.delay3 / 1000) }}"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [5320, -160],
+      "id": "wait-typing3",
+      "name": "Typing Delay 3",
+      "webhookId": "typing-wait-003"
+    },
+    {
+      "parameters": {
+        "resource": "messages-api",
+        "instanceName": "={{ $env[\"CHATBOT_EVOLUTION_INSTANCE\"] }}",
+        "remoteJid": "={{ $('Calculate Typing Delays').item.json.senderId }}",
+        "messageText": "={{ $('Calculate Typing Delays').item.json.mensaje3 }}",
+        "options_message": {}
+      },
+      "type": "n8n-nodes-evolution-api.evolutionApi",
+      "typeVersion": 1,
+      "position": [5540, -160],
+      "id": "evo-send3",
+      "name": "Send Part 3",
+      "credentials": {
+        "evolutionApi": { "id": "CREDENTIAL_EVOLUTION_ID", "name": "EvolutionAPI" }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env[\"CHATBOT_EVOLUTION_API_URL\"] }}/chat/sendPresence/{{ $env[\"CHATBOT_EVOLUTION_INSTANCE\"] }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "apikey", "value": "={{ $env[\"CHATBOT_EVOLUTION_API_KEY\"] }}" },
+            { "name": "Content-Type", "value": "application/json" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={ \"number\": \"{{ $('Standardize Input').item.json.senderId }}\", \"presence\": \"paused\" }",
+        "options": { "timeout": 5000 }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [5540, 80],
+      "id": "http-presence-off",
+      "name": "Set Presence Offline",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "## WhatsApp Chatbot Factory\n\nThis is the main chatbot workflow.\n\n**Configuration:** All settings via $env variables.\n**Personality:** Set CHATBOT_PERSONALITY_PROMPT\n**Features:** Toggle voice/images/files via env flags\n\nSee docs/ for customization guide.",
+        "height": 280,
+        "width": 380
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-2120, -160],
+      "id": "note-info",
+      "name": "Info"
+    },
+    {
+      "parameters": {
+        "content": "## Anti-Detection\n- Mark as Read with delay\n- Composing presence before each part\n- Dynamic typing delays (WPM-based)\n- Pre-processing random delay\n- Presence management (online/offline)",
+        "height": 220,
+        "width": 340
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [3300, -260],
+      "id": "note-anti",
+      "name": "Anti-Detection Notes"
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [[{ "node": "Mark as Read", "type": "main", "index": 0 }]]
+    },
+    "Mark as Read": {
+      "main": [[{ "node": "Route by Message Type", "type": "main", "index": 0 }]]
+    },
+    "Route by Message Type": {
+      "main": [
+        [{ "node": "Extract Text", "type": "main", "index": 0 }],
+        [{ "node": "Extract Text", "type": "main", "index": 0 }],
+        [{ "node": "Extract Text", "type": "main", "index": 0 }],
+        [{ "node": "Voice Enabled?", "type": "main", "index": 0 }],
+        [{ "node": "Images Enabled?", "type": "main", "index": 0 }]
+      ]
+    },
+    "Extract Text": {
+      "main": [[{ "node": "Standardize Input", "type": "main", "index": 0 }]]
+    },
+    "Voice Enabled?": {
+      "main": [
+        [{ "node": "Prepare Audio Data", "type": "main", "index": 0 }],
+        [{ "node": "Unsupported Type", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Audio Data": {
+      "main": [[{ "node": "Download Audio", "type": "main", "index": 0 }]]
+    },
+    "Download Audio": {
+      "main": [[{ "node": "Convert Audio", "type": "main", "index": 0 }]]
+    },
+    "Convert Audio": {
+      "main": [[{ "node": "Transcribe Audio", "type": "main", "index": 0 }]]
+    },
+    "Transcribe Audio": {
+      "main": [[{ "node": "Audio Result", "type": "main", "index": 0 }]]
+    },
+    "Audio Result": {
+      "main": [[{ "node": "Standardize Input", "type": "main", "index": 0 }]]
+    },
+    "Unsupported Type": {
+      "main": [[{ "node": "Standardize Input", "type": "main", "index": 0 }]]
+    },
+    "Images Enabled?": {
+      "main": [
+        [{ "node": "Prepare Image Data", "type": "main", "index": 0 }],
+        [{ "node": "Unsupported Type", "type": "main", "index": 0 }]
+      ]
+    },
+    "Prepare Image Data": {
+      "main": [[{ "node": "Download Image", "type": "main", "index": 0 }]]
+    },
+    "Download Image": {
+      "main": [[{ "node": "Convert Image", "type": "main", "index": 0 }]]
+    },
+    "Convert Image": {
+      "main": [[{ "node": "Analyze Image", "type": "main", "index": 0 }]]
+    },
+    "Analyze Image": {
+      "main": [[{ "node": "Image Result", "type": "main", "index": 0 }]]
+    },
+    "Image Result": {
+      "main": [[{ "node": "Standardize Input", "type": "main", "index": 0 }]]
+    },
+    "Standardize Input": {
+      "main": [[{ "node": "Is /reset?", "type": "main", "index": 0 }]]
+    },
+    "Is /reset?": {
+      "main": [
+        [{ "node": "Prepare Batching", "type": "main", "index": 0 }],
+        [{ "node": "Clear Chat Memory", "type": "main", "index": 0 }]
+      ]
+    },
+    "Clear Chat Memory": {
+      "main": [[{ "node": "Send Reset Confirmation", "type": "main", "index": 0 }]]
+    },
+    "Prepare Batching": {
+      "main": [[{ "node": "Redis Push Message", "type": "main", "index": 0 }]]
+    },
+    "Redis Push Message": {
+      "main": [[{ "node": "Batch Wait", "type": "main", "index": 0 }]]
+    },
+    "Batch Wait": {
+      "main": [[{ "node": "Redis Pull Messages", "type": "main", "index": 0 }]]
+    },
+    "Redis Pull Messages": {
+      "main": [[{ "node": "Is Latest Sender?", "type": "main", "index": 0 }]]
+    },
+    "Is Latest Sender?": {
+      "main": [
+        [{ "node": "Aggregate Messages", "type": "main", "index": 0 }],
+        [{ "node": "Discard (Not Latest)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Aggregate Messages": {
+      "main": [[{ "node": "Redis Cleanup", "type": "main", "index": 0 }]]
+    },
+    "Redis Cleanup": {
+      "main": [[{ "node": "Calculate Pre-Processing Delay", "type": "main", "index": 0 }]]
+    },
+    "Calculate Pre-Processing Delay": {
+      "main": [[{ "node": "AI Agent", "type": "main", "index": 0 }]]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [[{ "node": "AI Agent", "type": "ai_languageModel", "index": 0 }]]
+    },
+    "Postgres Chat Memory": {
+      "ai_memory": [[{ "node": "AI Agent", "type": "ai_memory", "index": 0 }]]
+    },
+    "Think": {
+      "ai_tool": [[{ "node": "AI Agent", "type": "ai_tool", "index": 0 }]]
+    },
+    "AI Agent": {
+      "main": [[{ "node": "Split Response", "type": "main", "index": 0 }]]
+    },
+    "Split Response": {
+      "main": [[{ "node": "Validate Response", "type": "main", "index": 0 }]]
+    },
+    "Validate Response": {
+      "main": [[{ "node": "Response Valid?", "type": "main", "index": 0 }]]
+    },
+    "Response Valid?": {
+      "main": [
+        [{ "node": "Calculate Typing Delays", "type": "main", "index": 0 }],
+        [{ "node": "Increment Retry", "type": "main", "index": 0 }]
+      ]
+    },
+    "Increment Retry": {
+      "main": [[{ "node": "AI Agent", "type": "main", "index": 0 }]]
+    },
+    "Calculate Typing Delays": {
+      "main": [[{ "node": "Composing Part 1", "type": "main", "index": 0 }]]
+    },
+    "Composing Part 1": {
+      "main": [[{ "node": "Typing Delay 1", "type": "main", "index": 0 }]]
+    },
+    "Typing Delay 1": {
+      "main": [[{ "node": "Send Part 1", "type": "main", "index": 0 }]]
+    },
+    "Send Part 1": {
+      "main": [[{ "node": "Has Part 2?", "type": "main", "index": 0 }]]
+    },
+    "Has Part 2?": {
+      "main": [
+        [{ "node": "Composing Part 2", "type": "main", "index": 0 }],
+        [{ "node": "Set Presence Offline", "type": "main", "index": 0 }]
+      ]
+    },
+    "Composing Part 2": {
+      "main": [[{ "node": "Typing Delay 2", "type": "main", "index": 0 }]]
+    },
+    "Typing Delay 2": {
+      "main": [[{ "node": "Send Part 2", "type": "main", "index": 0 }]]
+    },
+    "Send Part 2": {
+      "main": [[{ "node": "Has Part 3?", "type": "main", "index": 0 }]]
+    },
+    "Has Part 3?": {
+      "main": [
+        [{ "node": "Composing Part 3", "type": "main", "index": 0 }],
+        [{ "node": "Set Presence Offline", "type": "main", "index": 0 }]
+      ]
+    },
+    "Composing Part 3": {
+      "main": [[{ "node": "Typing Delay 3", "type": "main", "index": 0 }]]
+    },
+    "Typing Delay 3": {
+      "main": [[{ "node": "Send Part 3", "type": "main", "index": 0 }]]
+    },
+    "Send Part 3": {
+      "main": [[{ "node": "Set Presence Offline", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "meta": {
+    "templateVersion": "1.0.0",
+    "templateCredsSetupCompleted": false
+  }
+}

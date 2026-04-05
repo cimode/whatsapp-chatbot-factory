@@ -1,0 +1,32 @@
+{
+  "text": {
+    "enabled": true,
+    "required": true,
+    "description": "Text message processing (always enabled)"
+  },
+  "voice": {
+    "enabled": true,
+    "required": false,
+    "description": "Voice message transcription via OpenAI Whisper"
+  },
+  "image": {
+    "enabled": true,
+    "required": false,
+    "description": "Image analysis via OpenAI Vision"
+  },
+  "file": {
+    "enabled": false,
+    "required": false,
+    "description": "File processing (PDF, documents)"
+  },
+  "conversation_saving": {
+    "enabled": true,
+    "required": false,
+    "description": "Save conversations to Supabase"
+  },
+  "rag": {
+    "enabled": false,
+    "required": false,
+    "description": "Retrieval Augmented Generation via Supabase vector store"
+  }
+}

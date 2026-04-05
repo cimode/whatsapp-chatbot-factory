@@ -1,0 +1,39 @@
+{
+  "typing": {
+    "wpm": 180,
+    "jitter_percent": 25,
+    "min_delay_ms": 800,
+    "max_delay_ms": 25000,
+    "description": "Simulated typing speed. 180 WPM is average human typing on mobile."
+  },
+  "read_receipts": {
+    "enabled": true,
+    "delay_ms": 1500,
+    "jitter_ms": 1000,
+    "description": "Mark messages as read before responding. Random delay prevents instant-read bot pattern."
+  },
+  "composing_presence": {
+    "enabled": true,
+    "description": "Send 'typing...' indicator before each message part."
+  },
+  "pre_processing_delay": {
+    "min_ms": 0,
+    "max_ms": 5000,
+    "description": "Random delay before processing. Simulates human not instantly seeing messages."
+  },
+  "presence_management": {
+    "enabled": true,
+    "description": "Toggle online/offline status. Available when processing, unavailable after."
+  },
+  "rate_limiting": {
+    "hourly_message_limit": 60,
+    "description": "Maximum outbound messages per hour. Introduces delays if exceeded."
+  },
+  "warmup_guide": {
+    "day_1": "Max 5 conversations",
+    "day_2_3": "Max 15 conversations",
+    "day_4_7": "Max 30 conversations",
+    "day_8_plus": "Gradually increase to full capacity",
+    "description": "Gradual ramp-up to avoid Meta flagging a new number as bot."
+  }
+}

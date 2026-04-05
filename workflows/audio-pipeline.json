@@ -1,0 +1,85 @@
+{
+  "name": "Audio Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"mediaUrl\": \"https://example.com/audio.ogg\",\n  \"mimetype\": \"audio/ogg\"\n}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0],
+      "id": "ap-trigger",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.mediaUrl }}",
+        "options": { "response": { "response": { "responseFormat": "file" } } }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [240, 0],
+      "id": "ap-download",
+      "name": "Download Audio"
+    },
+    {
+      "parameters": {
+        "operation": "toFile",
+        "fileName": "audio.ogg",
+        "mimeType": "={{ $('When Executed by Another Workflow').item.json.mimetype ?? 'audio/ogg' }}"
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [480, 0],
+      "id": "ap-convert",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "resource": "audio",
+        "operation": "transcribe",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [720, 0],
+      "id": "ap-transcribe",
+      "name": "Transcribe (Whisper)",
+      "credentials": {
+        "openAiApi": { "id": "CREDENTIAL_OPENAI_ID", "name": "OpenAI" }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "ap-result", "name": "transcription", "value": "={{ $json.text }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [960, 0],
+      "id": "ap-result",
+      "name": "Return Transcription"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [[{ "node": "Download Audio", "type": "main", "index": 0 }]]
+    },
+    "Download Audio": {
+      "main": [[{ "node": "Convert to File", "type": "main", "index": 0 }]]
+    },
+    "Convert to File": {
+      "main": [[{ "node": "Transcribe (Whisper)", "type": "main", "index": 0 }]]
+    },
+    "Transcribe (Whisper)": {
+      "main": [[{ "node": "Return Transcription", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "templateVersion": "1.0.0" }
+}

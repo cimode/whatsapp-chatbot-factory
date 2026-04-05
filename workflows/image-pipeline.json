@@ -1,0 +1,90 @@
+{
+  "name": "Image Pipeline",
+  "nodes": [
+    {
+      "parameters": {
+        "inputSource": "jsonExample",
+        "jsonExample": "{\n  \"mediaUrl\": \"https://example.com/image.jpg\"\n}"
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [0, 0],
+      "id": "ip-trigger",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.mediaUrl }}",
+        "options": { "response": { "response": { "responseFormat": "file" } } }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [240, 0],
+      "id": "ip-download",
+      "name": "Download Image"
+    },
+    {
+      "parameters": {
+        "operation": "toFile",
+        "fileName": "image.jpg",
+        "mimeType": "image/jpeg"
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [480, 0],
+      "id": "ip-convert",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "modelId": { "__rl": true, "value": "gpt-4o", "mode": "list" },
+        "messages": {
+          "values": [
+            { "content": "Describe this image concisely. Focus on what the user might be asking about or showing. Keep it under 100 words.", "role": "system" },
+            { "content": "Describe what you see in this image." }
+          ]
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [720, 0],
+      "id": "ip-analyze",
+      "name": "Analyze Image (Vision)",
+      "credentials": {
+        "openAiApi": { "id": "CREDENTIAL_OPENAI_ID", "name": "OpenAI" }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            { "id": "ip-result", "name": "description", "value": "={{ $json.message.content }}", "type": "string" }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [960, 0],
+      "id": "ip-result",
+      "name": "Return Description"
+    }
+  ],
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [[{ "node": "Download Image", "type": "main", "index": 0 }]]
+    },
+    "Download Image": {
+      "main": [[{ "node": "Convert to File", "type": "main", "index": 0 }]]
+    },
+    "Convert to File": {
+      "main": [[{ "node": "Analyze Image (Vision)", "type": "main", "index": 0 }]]
+    },
+    "Analyze Image (Vision)": {
+      "main": [[{ "node": "Return Description", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" },
+  "meta": { "templateVersion": "1.0.0" }
+}
