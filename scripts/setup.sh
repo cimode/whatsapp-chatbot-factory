@@ -145,15 +145,15 @@ log "Generating secrets..."
 N8N_ENCRYPTION_KEY=$(openssl rand -hex 32)
 POSTGRES_PASSWORD=$(openssl rand -hex 24)
 
-# --- Load personality prompt ---
+# --- Personality prompt ---
+# The prompt lives in config/personality.md and is mounted into the container.
+# We store a single-line reference in .env; the docker-compose mounts the file.
 PERSONALITY_FILE="$PROJECT_DIR/config/personality.md"
-if [ -f "$PERSONALITY_FILE" ]; then
-  CHATBOT_PERSONALITY_PROMPT=$(cat "$PERSONALITY_FILE")
-  log "Loaded personality from config/personality.md"
-else
-  CHATBOT_PERSONALITY_PROMPT="You are a helpful and funny chatbot assistant."
-  warn "config/personality.md not found, using default."
+if [ ! -f "$PERSONALITY_FILE" ]; then
+  warn "config/personality.md not found. Creating default."
+  echo "You are a helpful and funny chatbot assistant." > "$PERSONALITY_FILE"
 fi
+log "Personality prompt: config/personality.md (edit this file to change the bot's personality)"
 
 # --- Write .env ---
 log "Writing .env file..."
@@ -201,7 +201,7 @@ SUPABASE_URL=${SUPABASE_URL}
 SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
 
 # === CHATBOT BEHAVIOR ===
-CHATBOT_PERSONALITY_PROMPT=${CHATBOT_PERSONALITY_PROMPT}
+# Personality prompt is loaded from config/personality.md (mounted in container)
 CHATBOT_BATCH_WAIT_SECONDS=10
 CHATBOT_MAX_RESPONSE_PARTS=3
 CHATBOT_ENABLE_VOICE=${CHATBOT_ENABLE_VOICE}

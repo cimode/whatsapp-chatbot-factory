@@ -31,7 +31,7 @@ services:
       # Community packages
       - N8N_COMMUNITY_PACKAGES_ALLOW_TOOL_USAGE=true
       # Chatbot configuration (accessible via $env in workflows)
-      - CHATBOT_PERSONALITY_PROMPT=${CHATBOT_PERSONALITY_PROMPT}
+      # CHATBOT_PERSONALITY_PROMPT is loaded from mounted file at container startup (see entrypoint)
       - CHATBOT_EVOLUTION_API_URL=${EVOLUTION_API_URL}
       - CHATBOT_EVOLUTION_API_KEY=${EVOLUTION_API_KEY}
       - CHATBOT_EVOLUTION_INSTANCE=${EVOLUTION_INSTANCE_NAME}
@@ -56,6 +56,7 @@ services:
       - SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY}
     volumes:
       - n8n_data:/home/node/.n8n
+      - ../config/personality.md:/home/node/personality.md:ro
     depends_on:
       postgres:
         condition: service_healthy
