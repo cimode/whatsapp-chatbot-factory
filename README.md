@@ -72,7 +72,8 @@ See [docs/ADDING-TOOLS.md](docs/ADDING-TOOLS.md) for the guide.
 
 ## Documentation
 
-- [QUICKSTART.md](docs/QUICKSTART.md) - Detailed setup guide
+- **[USER-GUIDE.md](docs/USER-GUIDE.md) - Complete walkthrough (start here)**
+- [QUICKSTART.md](docs/QUICKSTART.md) - 5-minute setup steps
 - [ARCHITECTURE.md](docs/ARCHITECTURE.md) - System architecture
 - [ADDING-TOOLS.md](docs/ADDING-TOOLS.md) - How to add AI tools
 - [ANTI-DETECTION.md](docs/ANTI-DETECTION.md) - Anti-Meta-detection features
