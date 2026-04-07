@@ -8,6 +8,11 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 
+# Ensure Docker Desktop (macOS) is in PATH
+for _dp in /Applications/Docker.app/Contents/Resources/bin /usr/local/bin /opt/homebrew/bin; do
+  [ -x "$_dp/docker" ] && { export PATH="$_dp:$PATH"; break; }
+done
+
 source "$PROJECT_DIR/.env"
 
 N8N_BASE="http://localhost:${N8N_PORT:-5678}"

@@ -31,6 +31,17 @@ echo ""
 # --- Prerequisites ---
 log "Checking prerequisites..."
 
+# Docker Desktop on macOS may not be in PATH — check common locations
+if ! command -v docker >/dev/null 2>&1; then
+  for docker_path in /Applications/Docker.app/Contents/Resources/bin /usr/local/bin /opt/homebrew/bin; do
+    if [ -x "$docker_path/docker" ]; then
+      export PATH="$docker_path:$PATH"
+      warn "Added $docker_path to PATH for Docker."
+      break
+    fi
+  done
+fi
+
 command -v docker >/dev/null 2>&1 || error "Docker is not installed. Install it from https://docs.docker.com/get-docker/"
 command -v curl >/dev/null 2>&1 || error "curl is not installed."
 command -v jq >/dev/null 2>&1 || error "jq is not installed. Install it: brew install jq / apt install jq"
